@@ -1,8 +1,7 @@
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.orm import declarative_base
-from backend.core.settings import settings
+from sqlalchemy.orm import declarative_base, sessionmaker
 
+from backend.core.settings import settings
 
 if not settings.DATABASE_URL:
     raise ValueError("DATABASE_URL environment not set")

@@ -6,11 +6,12 @@ __pycache__/
 *.pyd
 
 .env
-
+/env
 venv/
 
 Thumbs.db
 
+.mypy_cache/
 .pytest_cache/
 test.db
 htmlcov/
@@ -21,4 +22,3 @@ dist/
 *.egg-info/
 
 *.log
-

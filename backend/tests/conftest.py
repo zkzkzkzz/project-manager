@@ -1,17 +1,15 @@
 import os
+from typing import Generator
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, Session
-from backend.db.apply_schema import Base, get_db
-from backend.main import app
-import backend.models.sql_models as db_models
-from backend.core.s3_utils import s3_store
+from sqlalchemy.orm import Session, sessionmaker
 
-from typing import Generator
-
+import backend.db.models as db_models
 from backend.core.security import create_access_token, hash_password
+from backend.db.database import Base, get_db
+from backend.main import app
 
 os.environ["JWT_KEY"] = "test_jwt_key"
 os.environ["DATABASE_URL"] = "sqlite:///./test.db"
@@ -131,9 +129,7 @@ def authorized_client(token: str):
 @pytest.fixture(scope="function")
 def other_authorized_client(other_token: str):
     _client = TestClient(app)  # Create NEW instance
-    _client.headers["Authorization"] = (
-        f"Bearer {other_token}"  # Set header on NEW instance
-    )
+    _client.headers["Authorization"] = f"Bearer {other_token}"  # Set header on NEW instance
     print(f"[Client] Created auth client {id(_client)} for other_user")
     return _client  # Return the new instance
 
@@ -161,21 +157,38 @@ def third_authorized_client(third_token: str, client: TestClient):
     return client
 
 
-class MockS3Upload:
-    def __init__(self):
-        self.call_count = 0
-
-    def __call__(self, file, project_id):
-        self.call_count += 1
-        return f"fake_key_proj_{project_id}_call_{self.call_count}"
-
-
 @pytest.fixture(autouse=True)
 def patch_s3_store(monkeypatch):
-    mock_uploader = MockS3Upload()
-    monkeypatch.setattr(s3_store, "upload", mock_uploader)
-    monkeypatch.setattr(
-        s3_store, "presign", lambda key: f"https://fake-minio.local/{key}?sig"
-    )
-    monkeypatch.setattr(s3_store, "delete", lambda key: True)
-    yield
+    """Mock the get_s3_store dependency"""
+
+    class MockS3Store:
+        def __init__(self):
+            self.call_count = 0
+
+        def upload(self, file, project_id: int) -> str:
+            self.call_count += 1
+            filename = getattr(file, "filename", "unnamed")
+            return f"fake_key_proj_{project_id}_{filename}_{self.call_count}"
+
+        def presign(self, key: str, expires: int = 3600) -> str:
+            return f"https://fake-minio.local/{key}?sig"
+
+        def delete(self, key: str) -> bool:
+            return True
+
+        @staticmethod
+        def make_key(project_id: int, filename: str) -> str:
+            return f"projects/{project_id}/uploads/test_{filename}"
+
+    # Create instance
+    mock_instance = MockS3Store()
+
+    # Mock the factory function
+    from backend.core import dependencies
+
+    def mock_get_s3_store():
+        return mock_instance
+
+    monkeypatch.setattr(dependencies, "get_s3_store", mock_get_s3_store)
+
+    yield mock_instance

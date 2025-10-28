@@ -4,9 +4,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 
-def create_project(
-    client: TestClient, token: str, name="Test Project", description="Desc"
-):
+def create_project(client: TestClient, token: str, name="Test Project", description="Desc"):
     response = client.post(
         "/projects",
         json={"name": name, "description": description},
@@ -73,9 +71,7 @@ def test_list_documents_forbidden_to_unauthorized(
     assert response.status_code == 403
 
 
-def test_download_redirect_location_header(
-    authorized_client: TestClient, token: str, db_session: Session
-):
+def test_download_redirect_location_header(authorized_client: TestClient, token: str, db_session: Session):
     project_id = create_project(authorized_client, token)
     response = authorized_client.post(
         f"/projects/{project_id}/documents",
@@ -88,16 +84,12 @@ def test_download_redirect_location_header(
     print(f"Type of authorized_client: {type(authorized_client)}")
     assert isinstance(authorized_client, TestClient)
 
-    download_resp = authorized_client.request(
-        "GET", f"/documents/{doc_id}/download", follow_redirects=False
-    )
+    download_resp = authorized_client.request("GET", f"/documents/{doc_id}/download", follow_redirects=False)
     assert download_resp.status_code == 307
 
     assert "Location" in download_resp.headers
     location = download_resp.headers["Location"]
-    assert location.startswith(
-        "https://fake-minio.local/fake_key_proj_"
-    ), "Expected presigned URL in Location header"
+    assert location.startswith("https://fake-minio.local/fake_key_proj_"), "Expected presigned URL in Location header"
 
 
 def test_download_forbidden_to_unauthorized(
@@ -119,9 +111,7 @@ def test_download_forbidden_to_unauthorized(
     )
     doc_id = upload_resp.json()[0]["id"]
 
-    response = other_authorized_client.request(
-        "GET", f"/documents/{doc_id}/download", follow_redirects=False
-    )
+    response = other_authorized_client.request("GET", f"/documents/{doc_id}/download", follow_redirects=False)
     assert response.status_code == 403
 
 
@@ -184,15 +174,11 @@ def test_update_doc_as_participant(
     old_key = upload_resp.json()[0]["s3_key"]
 
     # owner invites other user
-    invite_resp = authorized_client.post(
-        f"/projects/{project_id}/invite?user={other_user.login}"
-    )
+    invite_resp = authorized_client.post(f"/projects/{project_id}/invite?user={other_user.login}")
     assert invite_resp.status_code == 200
 
     new_content = b"participant updated content"
-    update_files = {
-        "file": ("updated_by_participant.txt", io.BytesIO(new_content), "text/plain")
-    }
+    update_files = {"file": ("updated_by_participant.txt", io.BytesIO(new_content), "text/plain")}
     response = other_authorized_client.put(f"/documents/{doc_id}", files=update_files)
 
     assert response.status_code == 200
@@ -207,7 +193,6 @@ def test_update_forbidden_to_non_participant(
     token: str,
     other_token: str,
 ):
-
     project_id = create_project(authorized_client, token)
     upload_resp = authorized_client.post(
         f"/projects/{project_id}/documents",
@@ -226,15 +211,11 @@ def test_update_forbidden_to_non_participant(
 
 def test_update_doc_not_found(authorized_client: TestClient):
     files_payload = {"file": ("any.txt", io.BytesIO(b"any"), "text/plain")}
-    response = authorized_client.put(
-        "/documents/99999", files=files_payload
-    )  # Non-existent ID
+    response = authorized_client.put("/documents/99999", files=files_payload)  # Non-existent ID
     assert response.status_code == 404
 
 
-def test_delete_by_owner_who_uploads(
-    authorized_client: TestClient, token: str, db_session: Session, test_user
-):
+def test_delete_by_owner_who_uploads(authorized_client: TestClient, token: str, db_session: Session, test_user):
     project_id = create_project(authorized_client, token)
     upload_resp = authorized_client.post(
         f"/projects/{project_id}/documents",
@@ -261,9 +242,7 @@ def test_delete_document_as_owner_who_is_not_uploader(
 ):
     project_id = create_project(authorized_client, token)
 
-    invite_resp = authorized_client.post(
-        f"/projects/{project_id}/invite?user={other_user.login}"
-    )
+    invite_resp = authorized_client.post(f"/projects/{project_id}/invite?user={other_user.login}")
     assert invite_resp.status_code == 200
 
     # other user uploads a file
@@ -274,9 +253,7 @@ def test_delete_document_as_owner_who_is_not_uploader(
             "text/plain",
         )
     }
-    upload_resp = other_authorized_client.post(
-        f"/projects/{project_id}/documents", files=upload_files
-    )
+    upload_resp = other_authorized_client.post(f"/projects/{project_id}/documents", files=upload_files)
 
     assert upload_resp.status_code == 201
     doc_id = upload_resp.json()[0]["id"]
@@ -295,9 +272,7 @@ def test_delete_doc_as_og_uploader_who_is_participant(
 ):
     project_id = create_project(authorized_client, token)
     # Invite 'other_user' to be a participant
-    invite_resp = authorized_client.post(
-        f"/projects/{project_id}/invite?user={other_user.login}"
-    )
+    invite_resp = authorized_client.post(f"/projects/{project_id}/invite?user={other_user.login}")
     assert invite_resp.status_code == 200
 
     # participant uploads
@@ -308,9 +283,7 @@ def test_delete_doc_as_og_uploader_who_is_participant(
             "text/plain",
         )
     }
-    upload_resp = other_authorized_client.post(
-        f"/projects/{project_id}/documents", files=upload_files
-    )
+    upload_resp = other_authorized_client.post(f"/projects/{project_id}/documents", files=upload_files)
     assert upload_resp.status_code == 201
     doc_id = upload_resp.json()[0]["id"]
 
@@ -328,7 +301,6 @@ def test_delete_forbidden_non_owner_non_uploader(
     test_user,
     other_user,
 ):
-
     project_id = create_project(authorized_client, token)
 
     upload_resp = authorized_client.post(
@@ -338,9 +310,7 @@ def test_delete_forbidden_non_owner_non_uploader(
     assert upload_resp.status_code == 201
     doc_id = upload_resp.json()[0]["id"]
 
-    invite_resp = authorized_client.post(
-        f"/projects/{project_id}/invite", params={"user": other_user.login}
-    )
+    invite_resp = authorized_client.post(f"/projects/{project_id}/invite", params={"user": other_user.login})
     assert invite_resp.status_code == 200
 
     resp = other_authorized_client.delete(f"/documents/{doc_id}")
@@ -387,9 +357,7 @@ def test_list_documents_includes_only_owner_and_participant(
     resp_other = other_authorized_client.get(f"/projects/{project_id}/documents")
     assert resp_other.status_code == 403
 
-    invite_resp = authorized_client.post(
-        f"/projects/{project_id}/invite?user={other_user.login}"
-    )
+    invite_resp = authorized_client.post(f"/projects/{project_id}/invite?user={other_user.login}")
     assert invite_resp.status_code == 200
 
     resp_other2 = other_authorized_client.get(f"/projects/{project_id}/documents")

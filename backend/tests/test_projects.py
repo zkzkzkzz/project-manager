@@ -1,19 +1,13 @@
+from fastapi import status
 from fastapi.testclient import TestClient
 
-
-from fastapi import status
-from backend.models.sql_models import User
+from backend.db.models import User
 
 
-def create_test_project(
-    client: TestClient, name: str = "Default test project", desc: str = "Default desc"
-):
-
+def create_test_project(client: TestClient, name: str = "Default test project", desc: str = "Default desc"):
     response = client.post("/projects/", json={"name": name, "description": desc})
 
-    assert (
-        response.status_code == 201
-    ), f"Failed to create test project: {response.text}"
+    assert response.status_code == 201, f"Failed to create test project: {response.text}"
     return response.json()["id"]
 
 
@@ -39,9 +33,7 @@ def test_create_project_unauthorized(client: TestClient):
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
 
-def test_get_all_projects_success(
-    authorized_client: TestClient, other_authorized_client: TestClient
-):
+def test_get_all_projects_success(authorized_client: TestClient, other_authorized_client: TestClient):
     main_proj_id = create_test_project(authorized_client, name="Main user proj")
     other_proj_id = create_test_project(other_authorized_client, name="Other User Proj")
     response = authorized_client.get("/projects/")
@@ -65,17 +57,13 @@ def test_get_specific_project_success_owner(authorized_client: TestClient):
     assert response.json()["id"] == project_id
 
 
-def test_get_specific_project_forbidden_not_owner(
-    authorized_client: TestClient, other_authorized_client: TestClient
-):
+def test_get_specific_project_forbidden_not_owner(authorized_client: TestClient, other_authorized_client: TestClient):
     project_id = create_test_project(authorized_client)
     response = other_authorized_client.get(f"/projects/{project_id}")
     assert response.status_code == status.HTTP_403_FORBIDDEN
 
 
-def test_get_specific_project_unauthorized(
-    client: TestClient, authorized_client: TestClient
-):
+def test_get_specific_project_unauthorized(client: TestClient, authorized_client: TestClient):
     # Setup: Create project as authorized user first
     project_id = create_test_project(authorized_client)
     # Action: Attempt get as unauthorized user
@@ -99,9 +87,7 @@ def test_update_project_success_owner(authorized_client: TestClient):
     assert data["description"] == update_data["description"]
 
 
-def test_update_project_forbidden_not_owner(
-    authorized_client: TestClient, other_authorized_client: TestClient
-):
+def test_update_project_forbidden_not_owner(authorized_client: TestClient, other_authorized_client: TestClient):
     project_id = create_test_project(authorized_client)
     update_data = {"name": "Forbidden Update", "description": "Should fail"}
     response = other_authorized_client.put(f"/projects/{project_id}", json=update_data)
@@ -124,16 +110,13 @@ def test_delete_project_success_owner(authorized_client: TestClient):
     assert get_response.status_code == status.HTTP_404_NOT_FOUND
 
 
-def test_delete_project_forbidden_not_owner(
-    authorized_client: TestClient, other_authorized_client: TestClient
-):
+def test_delete_project_forbidden_not_owner(authorized_client: TestClient, other_authorized_client: TestClient):
     project_id = create_test_project(authorized_client)
     response = other_authorized_client.delete(f"/projects/{project_id}")
     assert response.status_code == status.HTTP_403_FORBIDDEN
 
 
 def test_delete_project_unauthorized(client: TestClient, authorized_client: TestClient):
-
     project_id = create_test_project(authorized_client)
 
     response = client.delete(f"/projects/{project_id}")  # Correct URL

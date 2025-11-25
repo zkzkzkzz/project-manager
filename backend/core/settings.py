@@ -1,5 +1,3 @@
-from typing import Optional
-
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -22,7 +20,7 @@ class Settings(BaseSettings):
     AWS_S3_ENDPOINT_URL: str  # No more Optional!
     AWS_REGION: str = "eu-west-3"  # Has default, so it's okay
 
-    PUBLIC_S3_HOST: Optional[str] = None
+    PUBLIC_S3_HOST: str | None = None
 
 
 settings = Settings()

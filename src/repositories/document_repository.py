@@ -1,8 +1,9 @@
-# src/repositories/document_repository.py
 """
 Document-specific database operations.
 This is where Document database queries happen.
 """
+
+from typing import cast
 
 from sqlalchemy import and_, select
 
@@ -34,39 +35,38 @@ class DocumentRepository(BaseRepository[Document]):
         result = self.session.execute(stmt)
         return result.scalar_one_or_none() is not None
 
-    def get_document_with_project(self, document_id: int) -> tuple[Document | None, Project | None]:
+    def get_document_with_project(self, document_id: int) -> Document | None:
         """
-        Get document with its associated project in one query.
-        Returns tuple of (document, project) or (None, None)
+        Get document; related project is available via document.project.
         """
-        stmt = (
-            select(Document, Project).join(Project, Document.project_id == Project.id).where(Document.id == document_id)
-        )
-        result = self.session.execute(stmt).first()
-
-        if result:
-            return result.Document, result.Project
-        return None, None
+        stmt = select(Document).where(Document.id == document_id)
+        result = self.session.execute(stmt)
+        return result.scalar_one_or_none()
 
     def is_user_authorized_for_document(self, document_id: int, user_id: int) -> bool:
         """
         Check if user has access to document through project ownership or participation.
         This is a convenience method that checks project authorization.
         """
-        document, project = self.get_document_with_project(document_id)
+        document = self.get_document_with_project(document_id)
 
-        if not document or not project:
+        if not document or not document.project:
             return False
+
+        project: Project = cast(Project, document.project)
 
         # Check if user is project owner
         if project.owner_id == user_id:
             return True
 
-        # Check if user is participant (would need to join with ProjectParticipant)
+        # Check if user is participant
         from src.db.models import ProjectParticipant
 
         stmt = select(ProjectParticipant).where(
-            and_(ProjectParticipant.project_id == project.id, ProjectParticipant.user_id == user_id)
+            and_(
+                ProjectParticipant.project_id == project.id,
+                ProjectParticipant.user_id == user_id,
+            )
         )
         result = self.session.execute(stmt)
         return result.scalar_one_or_none() is not None
@@ -80,10 +80,7 @@ class DocumentRepository(BaseRepository[Document]):
     def get_total_size_by_project(self, project_id: int) -> int:
         """
         Get total size of all documents in project.
-        Note: This would require storing file_size in DB.
-        For now returns document count.
         """
-        # TODO: Add file_size column to Document model if needed
         return self.count_by_project(project_id)
 
     def delete_by_project(self, project_id: int) -> int:

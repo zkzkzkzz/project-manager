@@ -1,14 +1,15 @@
-# src/services/document_service.py
 """
 Document Service Layer - Business Logic for file management.
 Handles S3 operations and database records together.
 """
 
 import logging
+from typing import cast
 
 from fastapi import UploadFile
 
-from core.s3_utils import S3Store
+from src.core.s3_utils import S3StorageClient
+from src.db.models import Project
 from src.exceptions import (
     DocumentNotFoundException,
     UnauthorizedException,
@@ -28,7 +29,7 @@ class DocumentService:
     """
 
     def __init__(
-        self, document_repository: DocumentRepository, project_repository: ProjectRepository, s3_store: S3Store
+        self, document_repository: DocumentRepository, project_repository: ProjectRepository, s3_store: S3StorageClient
     ):
         """
         Initialize with required dependencies.
@@ -79,7 +80,6 @@ class DocumentService:
             return DocumentOut.model_validate(document)
 
         except Exception as e:
-            # Rollback: delete S3 file if DB fails
             try:
                 self.s3.delete(s3_key)
             except Exception as cleanup_error:
@@ -102,10 +102,8 @@ class DocumentService:
         if not self.project_repo.is_user_authorized(project_id, user_id):
             raise UnauthorizedException(f"User cannot access project {project_id}")
 
-        # Get documents
         documents = self.document_repo.get_by_project(project_id)
 
-        # Create response with download URLs
         result = []
         for doc in documents:
             download_url = self.s3.presign(doc.s3_key)
@@ -124,12 +122,7 @@ class DocumentService:
     def get_document(self, document_id: int, user_id: int) -> DocumentOut:
         """
         Get specific document details.
-
-        Business Rules:
-        - Document must exist
-        - User must have access to document's project
         """
-        # Check authorization
         if not self.document_repo.is_user_authorized_for_document(document_id, user_id):
             raise DocumentNotFoundException(document_id)
 
@@ -147,7 +140,7 @@ class DocumentService:
         - User must have access to document's project
         - URL expires after specified time (default 1 hour)
         """
-        # Check authorization
+
         if not self.document_repo.is_user_authorized_for_document(document_id, user_id):
             raise DocumentNotFoundException(document_id)
 
@@ -167,22 +160,22 @@ class DocumentService:
         - S3 deletion is attempted first
         - If S3 fails, operation is aborted
         """
-        document, project = self.document_repo.get_document_with_project(document_id)
+        document = self.document_repo.get_document_with_project(document_id)
 
-        if not document or not project:
+        if not document or not document.project:
             raise DocumentNotFoundException(document_id)
 
-        # Check authorization: must be project owner or uploader
+        project = cast(Project, document.project)
+
         if project.owner_id != user_id and document.uploader_id != user_id:
             raise UnauthorizedException("Only project owner or uploader can delete document")
 
-        # Delete from S3 first
         try:
-            self.s3.delete(document.s3_key)
+            s3_key: str = str(document.s3_key)
+            self.s3.delete(s3_key)
         except Exception as e:
             raise ValidationException(f"Failed to delete file from storage: {str(e)}")
 
-        # Delete from database
         self.document_repo.delete(document)
         self.document_repo.commit()
 
@@ -195,7 +188,6 @@ class DocumentService:
         """
         documents = self.document_repo.get_by_project(project_id)
 
-        # Delete each from S3
         for doc in documents:
             try:
                 self.s3.delete(doc.s3_key)
@@ -207,7 +199,6 @@ class DocumentService:
                     delete_error,
                 )
 
-        # Delete from database
         count = self.document_repo.delete_by_project(project_id)
         self.document_repo.commit()
 

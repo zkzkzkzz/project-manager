@@ -1,4 +1,3 @@
-# src/exceptions.py
 """
 Custom exceptions for business logic.
 These replace HTTPException in services.

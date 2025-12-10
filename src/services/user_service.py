@@ -1,4 +1,3 @@
-# src/services/user_service.py
 """
 User business logic.
 Uses repository instead of database queries.
@@ -41,10 +40,10 @@ class UserService:
         """
         user = self.repository.find_by_login(login)
 
-        if not user or not verify_password(password, user.hashed_password):
+        if not user or not verify_password(password, str(user.hashed_password)):
             raise InvalidCredentialsException()
 
-        access_token = create_access_token(subject=user.login)
+        access_token = create_access_token(subject=str(user.login))
         return Token(access_token=access_token, token_type="bearer")
 
     def get_user(self, user_id: int) -> UserOut:

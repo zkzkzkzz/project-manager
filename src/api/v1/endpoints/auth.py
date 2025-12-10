@@ -1,4 +1,3 @@
-# src/api/v1/endpoints/auth.py
 """
 Authentication endpoints - API layer only.
 """
@@ -16,7 +15,7 @@ router = APIRouter()
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 async def register(
     user_data: UserCreate,
-    service: UserServiceDep,  # No default value, comes AFTER user_data
+    service: UserServiceDep,
 ):
     """
     Register new user.

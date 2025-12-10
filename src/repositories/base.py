@@ -1,4 +1,3 @@
-# src/repositories/base.py
 """
 Base repository with common database operations.
 All repositories inherit from this.

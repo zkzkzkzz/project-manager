@@ -1,4 +1,3 @@
-# src/repositories/project_repository.py
 """
 Project-specific database operations.
 """
@@ -42,3 +41,11 @@ class ProjectRepository(BaseRepository[Project]):
         )
         result = self.session.execute(stmt)
         return result.scalar_one_or_none() is not None
+
+    def add_participant(self, project_id: int, user_id: int, role: str = "participant"):
+        """Add a user as participant to a project"""
+        from src.db.models import ProjectParticipant
+
+        participant = ProjectParticipant(project_id=project_id, user_id=user_id, role=role)
+        self.session.add(participant)
+        return participant

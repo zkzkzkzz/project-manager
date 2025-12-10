@@ -1,4 +1,3 @@
-# src/main.py
 """
 New main application file.
 """

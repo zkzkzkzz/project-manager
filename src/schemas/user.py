@@ -1,4 +1,3 @@
-# src/schemas/user.py
 """
 User schemas.
 """
@@ -53,7 +52,7 @@ class UserOut(UserBase):
 class UserLogin(BaseModel):
     """Schema for login - OAuth2 compatible"""
 
-    username: str  # OAuth2 spec requires 'username' field
+    username: str
     password: str
 
     model_config = ConfigDict(extra="forbid")

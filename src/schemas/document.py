@@ -1,4 +1,3 @@
-# src/schemas/document.py
 """
 Document schemas with updated syntax.
 """

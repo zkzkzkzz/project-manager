@@ -1,4 +1,3 @@
-# src/core/settings.py
 """
 Application settings loaded from environment variables.
 """
@@ -31,7 +30,7 @@ class Settings(BaseSettings):
     AWS_SECRET_ACCESS_KEY: str
     AWS_S3_ENDPOINT_URL: str
     AWS_REGION: str = "eu-west-3"
-    PUBLIC_S3_HOST: str | None = None  # Changed from Optional[str]
+    PUBLIC_S3_HOST: str | None = None
 
 
 settings = Settings()

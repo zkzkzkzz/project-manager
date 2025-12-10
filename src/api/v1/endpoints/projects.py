@@ -1,4 +1,3 @@
-# src/api/v1/endpoints/projects.py
 """
 Project API Endpoints - HTTP Layer Only.
 """
@@ -6,7 +5,7 @@ Project API Endpoints - HTTP Layer Only.
 from fastapi import APIRouter, status
 
 from src.api.dependencies import CurrentUserDep, ProjectServiceDep
-from src.schemas.project import ProjectCreate, ProjectOut, ProjectUpdate
+from src.schemas.project import ParticipantOut, ProjectCreate, ProjectOut, ProjectUpdate
 
 router = APIRouter()
 
@@ -107,11 +106,11 @@ async def delete_project(
     This will also delete all documents and remove all participants.
     """
     service.delete_project(project_id, current_user.id)
-    return None  # 204 No Content
 
 
 @router.post(
     "/{project_id}/participants",
+    response_model=ParticipantOut,
     status_code=status.HTTP_201_CREATED,
     summary="Add participant",
     description="Add a user as participant to project (owner only)",
@@ -127,5 +126,5 @@ async def add_participant(
 
     Only project owner can add participants.
     """
-    service.add_participant(project_id, user_login, current_user.id)
-    return {"message": f"User '{user_login}' added to project"}
+
+    return service.add_participant(project_id, user_login, current_user.id)

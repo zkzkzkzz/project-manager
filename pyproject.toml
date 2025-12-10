@@ -24,7 +24,6 @@ fixable = ["ALL"]
 
 [tool.mypy]
 ignore_missing_imports = true
-ignore_errors = true  # Add this temporarily
 warn_return_any = false
 warn_unused_configs = false
 no_implicit_optional = false

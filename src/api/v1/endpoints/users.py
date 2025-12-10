@@ -1,15 +1,46 @@
-# src/api/v1/endpoints/users.py
 """
-User endpoints - placeholder for now.
-will follow the same pattern as auth.py
+User endpoints.
 """
 
-from fastapi import APIRouter
+from fastapi import APIRouter, status
 
-router = APIRouter()
+from src.api.dependencies import CurrentUserDep, UserServiceDep
+from src.schemas.user import UserOut
+
+router = APIRouter(
+    prefix="/users",
+    tags=["users"],
+)
 
 
-@router.get("/me")
-async def get_current_user():
-    """Placeholder - implement later"""
-    return {"message": "Not implemented yet"}
+@router.get(
+    "/me",
+    response_model=UserOut,
+    status_code=status.HTTP_200_OK,
+    summary="Get current user profile",
+)
+async def get_current_user(
+    current_user: CurrentUserDep,
+    service: UserServiceDep,
+) -> UserOut:
+    """
+    Returns profile from currently logged-in user
+    """
+    return service.get_user(current_user.id)
+
+
+@router.get(
+    "/{user_id}",
+    response_model=UserOut,
+    status_code=status.HTTP_200_OK,
+    summary="Get user by ID",
+)
+async def get_user(
+    user_id: int,
+    service: UserServiceDep,
+    _current_user: CurrentUserDep,
+) -> UserOut:
+    """
+    Returns user by id.
+    """
+    return service.get_user(user_id)

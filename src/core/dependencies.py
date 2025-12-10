@@ -1,4 +1,3 @@
-# src/core/dependencies.py
 """
 CORE dependencies - S3, external services, etc.
 Things that are not specific to the API layer.
@@ -9,7 +8,7 @@ from functools import lru_cache
 import boto3
 from botocore.client import Config
 
-from core.s3_utils import S3Store
+from src.core.s3_utils import S3StorageClient
 from src.core.settings import settings
 
 
@@ -26,6 +25,11 @@ def get_s3_client():
     )
 
 
-def get_s3_store() -> S3Store:
+def get_s3_store() -> S3StorageClient:
     """Get S3Store instance"""
-    return S3Store(client=get_s3_client())
+    return S3StorageClient(
+        client=get_s3_client(),
+        bucket_name=settings.S3_BUCKET_NAME,
+        internal_endpoint=settings.AWS_S3_ENDPOINT_URL,
+        public_endpoint=settings.PUBLIC_S3_HOST,
+    )

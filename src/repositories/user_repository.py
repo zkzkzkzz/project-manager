@@ -1,4 +1,3 @@
-# src/repositories/user_repository.py
 """
 User-specific database operations.
 This is the ONLY place where User database queries happen.

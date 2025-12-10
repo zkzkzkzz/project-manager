@@ -1,4 +1,3 @@
-# src/schemas/project.py
 """
 Project schemas.
 """
@@ -40,5 +39,16 @@ class ProjectOut(ProjectBase):
     owner_id: int
     created_at: datetime
     updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ParticipantOut(BaseModel):
+    """Schema for participant response"""
+
+    user_id: int
+    project_id: int
+    role: str
+    user_login: str  # For convenience
 
     model_config = ConfigDict(from_attributes=True)

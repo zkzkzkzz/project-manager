@@ -1,4 +1,3 @@
-# backend/db/base.py
 from datetime import datetime
 
 from sqlalchemy import DateTime, ForeignKey, String, Text, func
@@ -29,7 +28,6 @@ class User(TimestampedModel):
     login: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     hashed_password: Mapped[str] = mapped_column(String(255))
 
-    # Relationships
     projects: Mapped[list["Project"]] = relationship(back_populates="owner")
 
 
@@ -40,5 +38,4 @@ class Project(TimestampedModel):
     description: Mapped[str] = mapped_column(Text)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
 
-    # Relationships
     owner: Mapped["User"] = relationship(back_populates="projects")

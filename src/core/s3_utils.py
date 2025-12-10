@@ -4,29 +4,24 @@ import uuid
 from botocore.exceptions import ClientError
 from fastapi import HTTPException, UploadFile
 
-from src.core.settings import settings
-
 logger = logging.getLogger(__name__)
 
 
-class S3Store:
+class S3StorageClient:
     """
     S3 storage service.
     Accepts client as dependency instead of creating it globally.
     """
 
-    def __init__(self, client):
+    def __init__(self, client, bucket_name: str, internal_endpoint: str, public_endpoint: str | None = None):
         """
-        Initialize with injected S3 client
-
-        Args:
-            client: Boto3 S3 client instance
+        Initialize with all required dependencies.
+        No external settings used as defaults!
         """
         self.client = client
-        self.bucket = settings.S3_BUCKET_NAME
-        self.internal_endpoint = settings.AWS_S3_ENDPOINT_URL
-        # Use settings, not os.getenv
-        self.public_endpoint = settings.PUBLIC_S3_HOST or settings.AWS_S3_ENDPOINT_URL
+        self.bucket = bucket_name
+        self.internal_endpoint = internal_endpoint
+        self.public_endpoint = public_endpoint or internal_endpoint
 
     @staticmethod
     def make_key(project_id: int, filename: str) -> str:
@@ -36,8 +31,10 @@ class S3Store:
 
     def upload(self, file: UploadFile, project_id: int) -> str:
         """Upload file and return the S3 key"""
-        name = file.filename or "unnamed"
-        key = self.make_key(project_id, name)
+        if not file.filename:
+            raise ValueError("File must have a filename")
+
+        key = self.make_key(project_id, file.filename)
 
         try:
             self.client.upload_fileobj(
@@ -51,7 +48,7 @@ class S3Store:
         except ClientError as ce:
             msg = ce.response.get("Error", {}).get("Message", str(ce))
             logger.error(f"S3 upload failed for key {key}: {msg}")
-            raise HTTPException(500, f"S3 upload failed: {msg}")
+            raise ValueError(f"S3 upload failed: {msg}") from ce
 
     def delete(self, key: str) -> bool:
         """Delete object from S3"""
@@ -61,7 +58,6 @@ class S3Store:
             return True
         except ClientError as ce:
             logger.error(f"Failed to delete S3 object {key}: {ce}")
-            # Raise exception instead of returning False
             raise HTTPException(500, f"Failed to delete S3 object: {str(ce)}")
 
     def presign(self, key: str, expires: int = 3600) -> str:
@@ -72,10 +68,8 @@ class S3Store:
                 Params={"Bucket": self.bucket, "Key": key},
                 ExpiresIn=expires,
             )
-            # Replace internal endpoint with public if configured
             public_url = internal_url.replace(self.internal_endpoint, self.public_endpoint)
             return public_url
         except ClientError as ce:
             logger.error(f"Failed to presign URL for key {key}: {ce}")
-            # Raise exception instead of returning None
             raise HTTPException(500, f"Failed to generate presigned URL: {str(ce)}")

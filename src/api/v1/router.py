@@ -1,4 +1,3 @@
-# src/api/v1/router.py
 """
 Combines all v1 endpoints.
 """

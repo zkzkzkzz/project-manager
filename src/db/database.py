@@ -1,4 +1,3 @@
-# src/db/database.py
 """
 Database connection and session management.
 """
@@ -10,12 +9,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from src.core.settings import settings
 
-# from src.db.base import Base
-
-# Create engine
 engine = create_engine(settings.DATABASE_URL)
 
-# Create session factory
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 

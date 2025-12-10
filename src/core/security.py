@@ -1,4 +1,3 @@
-# src/core/security.py
 """
 Security utilities for authentication.
 """
@@ -16,10 +15,8 @@ from src.core.settings import settings
 from src.db.database import get_db
 from src.db.models import User
 
-# Password hashing
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
-# OAuth2 scheme
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
 
@@ -35,7 +32,6 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 
 def create_access_token(subject: str) -> str:
     """Create JWT token"""
-    # FIXED: Use timezone-aware UTC
     expire = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     to_encode = {"exp": expire, "sub": subject}
     encoded_jwt = jwt.encode(to_encode, settings.JWT_KEY, algorithm=settings.ALGORITHM)
@@ -51,7 +47,7 @@ def decode_token(token: str) -> dict[str, Any] | None:
         return None
 
 
-async def get_current_user_from_token(
+def get_current_user_from_token(
     token: str = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
 ) -> User:

@@ -1,4 +1,3 @@
-# src/schemas/auth.py
 """
 Authentication schemas.
 """
@@ -16,4 +15,4 @@ class Token(BaseModel):
 class TokenData(BaseModel):
     """Data stored in JWT token"""
 
-    subject: str | None = None  # Changed from Optional[str]
+    subject: str | None = None

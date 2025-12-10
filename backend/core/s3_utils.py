@@ -1,74 +1,41 @@
-import boto3
-from botocore.client import Config
-import os
-from botocore.exceptions import ClientError
-from fastapi import UploadFile, HTTPException
 import logging
-
-
 import uuid
 
-from typing_extensions import Optional
+from botocore.exceptions import ClientError
+from fastapi import HTTPException, UploadFile
 
 from .settings import settings
 
 logger = logging.getLogger(__name__)
 
-S3_INTERNAL_ENDPOINT = settings.AWS_S3_ENDPOINT_URL
-S3_PUBLIC_ENDPOINT = os.getenv("PUBLIC_S3_HOST")
-BUCKET = settings.S3_BUCKET_NAME
-
-AWS_ACCESS_KEY = settings.AWS_ACCESS_KEY_ID
-AWS_SECRET_KEY = settings.AWS_SECRET_ACCESS_KEY
-AWS_REGION = settings.AWS_REGION
-
-if not all([S3_INTERNAL_ENDPOINT, BUCKET, AWS_ACCESS_KEY, AWS_SECRET_KEY]):
-
-    raise RuntimeError("Missing critical S3 configuration environment variables.")
-if not S3_PUBLIC_ENDPOINT:
-    print(
-        "Warning: PUBLIC_S3_HOST is not set. Presigned URLs for browser might not use public host."
-    )
-
-
-boto_client_kwargs = {
-    "endpoint_url": S3_INTERNAL_ENDPOINT,
-    "aws_access_key_id": AWS_ACCESS_KEY,
-    "aws_secret_access_key": AWS_SECRET_KEY,
-    # --- ADD S3 CONFIGURATION FOR PATH STYLE ---
-    "config": Config(s3={"addressing_style": "path", "signature_version": "s3v4"}),
-    # Explicitly setting signature_version to s3v4 is also good practice with MinIO
-}
-
-
-try:
-    s3_client = boto3.client("s3", **boto_client_kwargs)
-    logger.info(
-        f"S3_UTILS: Boto3 S3 client initialized for endpoint: {S3_INTERNAL_ENDPOINT} with path-style addressing."
-    )
-except Exception as e:
-    logger.critical(
-        f"S3_UTILS: FATAL - Could not create boto3 S3 client. Error: {e}", exc_info=True
-    )
-    s3_client = None
-
 
 class S3Store:
-    def __init__(self):
-        self.client = s3_client
-        self.bucket = BUCKET
-        self.internal = S3_INTERNAL_ENDPOINT
-        self.public = S3_PUBLIC_ENDPOINT or S3_INTERNAL_ENDPOINT
+    """
+    S3 storage service.
+    Now accepts client as dependency instead of creating it globally!
+    """
+
+    def __init__(self, client):
+        """
+        Initialize with injected S3 client
+
+        Args:
+            client: Boto3 S3 client instance
+        """
+        self.client = client
+        self.bucket = settings.S3_BUCKET_NAME
+        self.internal_endpoint = settings.AWS_S3_ENDPOINT_URL
+        # Use settings, not os.getenv
+        self.public_endpoint = settings.PUBLIC_S3_HOST or settings.AWS_S3_ENDPOINT_URL
 
     @staticmethod
     def make_key(project_id: int, filename: str) -> str:
-        """generate a unique S3 key for a file"""
+        """Generate a unique S3 key for a file"""
         uid = uuid.uuid4()
-
         return f"projects/{project_id}/uploads/{uid}_{filename}"
 
     def upload(self, file: UploadFile, project_id: int) -> str:
-        """upload and return the S3 key"""
+        """Upload file and return the S3 key"""
         name = file.filename or "unnamed"
         key = self.make_key(project_id, name)
 
@@ -79,33 +46,36 @@ class S3Store:
                 key,
                 ExtraArgs={"ContentType": file.content_type},
             )
+            logger.info(f"Successfully uploaded file to S3: {key}")
             return key
         except ClientError as ce:
             msg = ce.response.get("Error", {}).get("Message", str(ce))
+            logger.error(f"S3 upload failed for key {key}: {msg}")
             raise HTTPException(500, f"S3 upload failed: {msg}")
 
     def delete(self, key: str) -> bool:
+        """Delete object from S3"""
         try:
             self.client.delete_object(Bucket=self.bucket, Key=key)
-            print(f"S3_STORE: Successfully deleted {key}...")
+            logger.info(f"Successfully deleted S3 object: {key}")
             return True
         except ClientError as ce:
-            print(f"[S3 Delete Error] key={key}: {ce}")
-            return False
+            logger.error(f"Failed to delete S3 object {key}: {ce}")
+            # Raise exception instead of returning False
+            raise HTTPException(500, f"Failed to delete S3 object: {str(ce)}")
 
-    def presign(self, key: str, expires: int = 3600) -> Optional[str]:
+    def presign(self, key: str, expires: int = 3600) -> str:
+        """Generate presigned URL for object"""
         try:
             internal_url = self.client.generate_presigned_url(
                 "get_object",
                 Params={"Bucket": self.bucket, "Key": key},
                 ExpiresIn=expires,
             )
-            public_url = internal_url.replace(self.internal, self.public)
+            # Replace internal endpoint with public if configured
+            public_url = internal_url.replace(self.internal_endpoint, self.public_endpoint)
             return public_url
-
         except ClientError as ce:
-            print(f"[S3 Presign Error] key={key}: {ce}")
-            return None
-
-
-s3_store = S3Store()
+            logger.error(f"Failed to presign URL for key {key}: {ce}")
+            # Raise exception instead of returning None
+            raise HTTPException(500, f"Failed to generate presigned URL: {str(ce)}")

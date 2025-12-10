@@ -1,0 +1,39 @@
+# pyproject.toml - just for configs now, maybe poetry later
+[tool.ruff]
+line-length = 120
+show-fixes = true
+exclude = [".git", "alembic"]
+
+[tool.ruff.lint]
+select = [
+  "F",        # pyflakes
+  "E",        # pycodestyle errors
+  "W",        # pycodestyle warnings
+  "I",        # isort
+  "B",        # flake8-bugbear
+  "T20",      # flake8-print
+]
+ignore = ["B904", "B008"]
+fixable = ["ALL"]
+
+# Allows print in tests
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["T20"]
+"backend/tests/*" = ["T20"]
+"conftest.py" = ["T20"]
+
+[tool.mypy]
+ignore_missing_imports = true
+warn_return_any = false
+warn_unused_configs = false
+no_implicit_optional = false
+
+[tool.pytest.ini_options]
+addopts = "-ra -q -vv"
+testpaths = ["tests"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "auto"
+skip-magic-trailing-comma = false

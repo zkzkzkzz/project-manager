@@ -41,7 +41,7 @@ This is the recommended way to run the project locally as it sets up the API, da
 1.  **Clone the Repository:**
     ```bash
     git clone <your_repository_url>
-    cd project_manager 
+    cd project_manager
     ```
 
 2.  **Create Environment File:**
